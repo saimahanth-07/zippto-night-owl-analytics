@@ -1,0 +1,35 @@
+# private assessment data must never be committed to this public release
+data/
+
+# virtual environments
+venv/
+.venv/
+env/
+ENV/
+
+# python caches / bytecode
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.ipynb_checkpoints/
+
+# secrets and local configuration
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+
+# logs and temporary files
+*.log
+*.tmp
+*.temp
+*.bak
+*.swp
+*.pid
+tmp/
+.tmp/
+
+# OS / editor noise
+.DS_Store
+Thumbs.db

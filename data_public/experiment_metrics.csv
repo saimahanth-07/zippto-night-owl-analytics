@@ -1,0 +1,6 @@
+metric,unit,control,free_delivery,difference,lift_pct,p_value,test,lift_ci_low,lift_ci_high,diff_ci_low,diff_ci_high
+Night conversion,% of assigned users,0.21175,0.215281,0.003531,1.67,0.377,Two-proportion z-test (two-sided),-1.99,5.28,-0.004297,0.010888
+Night orders per assigned user,orders/user,0.650129,0.746706,0.096577,14.85,1.66e-10,Welch t-test on customer values (two-sided),10.09,19.43,0.066743,0.124337
+Night AOV,INR/order,474.542722,475.535941,0.993219,0.21,0.707,Welch t-test on orders (two-sided; clustering caveat),-0.91,1.41,-4.307214,6.682892
+Night contribution margin per assigned user,INR/user,-6.219515,-25.514889,-19.295375,,4.08e-175,Welch t-test on customer values (two-sided),,,-20.614307,-17.950063
+Night repeat rate,% of night customers,0.83258,0.88111,0.048529,5.83,5.15e-11,Two-proportion z-test (two-sided),4.03,7.6,0.033946,0.062739
