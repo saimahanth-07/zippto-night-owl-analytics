@@ -11,7 +11,6 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import numpy as np
 import pandas as pd
 import streamlit as st
 
@@ -19,13 +18,19 @@ try:  # streamlit run dashboard/app.py
     import charts
     import components as ui
     from queries import (
+        FILTER_AVAILABILITY,
         answer_rows,
         answer_value,
         city_performance,
         default_simulator_inputs,
         experiment_metric,
+        filter_by_city,
+        filter_by_hour,
+        filter_by_period,
+        filter_by_weeks,
         forecast_frames,
         load_public_data,
+        melt_group_columns,
         simulate_night_profit,
         simulator_tornado,
         simulator_volume_curve,
@@ -34,13 +39,19 @@ except ImportError:  # imported as a package in tests
     from dashboard import charts
     from dashboard import components as ui
     from dashboard.queries import (
+        FILTER_AVAILABILITY,
         answer_rows,
         answer_value,
         city_performance,
         default_simulator_inputs,
         experiment_metric,
+        filter_by_city,
+        filter_by_hour,
+        filter_by_period,
+        filter_by_weeks,
         forecast_frames,
         load_public_data,
+        melt_group_columns,
         simulate_night_profit,
         simulator_tornado,
         simulator_volume_curve,
@@ -66,17 +77,27 @@ def sidebar() -> str:
         "This release contains verified aggregate results only. No customer-level records are included."
     )
     ui.pills(
-        ["Aggregate reports", "SQL included", "Simulator included"],
-        ["No city/week/hour/group filters", "No drill-down records", "No customer-level recomputation"],
+        ["Page-scoped filters", "Aggregate reports", "Simulator included"],
+        ["No global filter bar", "No drill-down records", "No customer-level recomputation"],
         container=st.sidebar,
     )
+    with st.sidebar.expander("Filter availability", expanded=False):
+        st.caption(
+            "Filters are page-scoped: each one is shown only where the aggregate table has the exact "
+            "dimension. There is no global filter bar."
+        )
+        st.dataframe(
+            pd.DataFrame(FILTER_AVAILABILITY),
+            hide_index=True,
+            width="stretch",
+        )
     return page
 
 
 def page_executive(data: dict) -> None:
     ui.page_header(
         "Executive Overview",
-        "Verified full-period aggregates for Zippto night delivery. Interactive filters and drill-downs are unavailable in this public release.",
+        "Verified full-period aggregates for Zippto night delivery. The only filter on this page is a city selector for the city chart.",
     )
     answers = data["answer_table"]
     aggregates = data["aggregates"]
@@ -86,39 +107,90 @@ def page_executive(data: dict) -> None:
 
     ui.kpi_grid(
         [
-            {"label": "Delivered orders", "value": ui.fmt_int(answer_value(answers, "Q1")), "help": "Cleaned, 16 weeks"},
-            {"label": "Net GMV since launch", "value": ui.fmt_inr(net_total, compact=True), "help": "Delivered GMV + refunds"},
-            {"label": "Night order share", "value": ui.fmt_pct(answer_value(answers, "Q3")), "help": "Of post-launch orders"},
-            {"label": "AOV night", "value": ui.fmt_inr(answer_value(answers, "Q4", "night")), "help": f"Day {ui.fmt_inr(answer_value(answers, 'Q4', 'day'))}"},
-            {"label": "On-time night", "value": ui.fmt_pct(answer_value(answers, "Q5", "night")), "help": f"Day {ui.fmt_pct(answer_value(answers, 'Q5', 'day'))}"},
-            {"label": "CM / order night", "value": ui.fmt_inr(answer_value(answers, "Q6", "night")), "help": f"Day {ui.fmt_inr(answer_value(answers, 'Q6', 'day'))}"},
-            {"label": "Night repeat rate", "value": ui.fmt_pct(answer_value(answers, "Q8")), "help": "Night customers with 2+ orders"},
-            {"label": "Refund rate night", "value": ui.fmt_pct(answer_value(answers, "Q9", "night")), "help": f"Day {ui.fmt_pct(answer_value(answers, 'Q9', 'day'))}"},
+            {"label": "Delivered orders", "value": ui.fmt_int(answer_value(answers, "Q1")), "help": "Cleaned, 16 weeks", "tone": "neutral"},
+            {"label": "Net GMV since launch", "value": ui.fmt_inr(net_total, compact=True), "help": "Delivered GMV + refunds", "tone": "good"},
+            {"label": "Night order share", "value": ui.fmt_pct(answer_value(answers, "Q3")), "help": "Of post-launch orders", "tone": "neutral"},
+            {"label": "AOV night", "value": ui.fmt_inr(answer_value(answers, "Q4", "night")), "help": f"Day {ui.fmt_inr(answer_value(answers, 'Q4', 'day'))}", "tone": "warn"},
+            {"label": "On-time night", "value": ui.fmt_pct(answer_value(answers, "Q5", "night")), "help": f"Day {ui.fmt_pct(answer_value(answers, 'Q5', 'day'))}", "tone": "good"},
+            {"label": "CM / order night", "value": ui.fmt_inr(answer_value(answers, "Q6", "night")), "help": f"Day {ui.fmt_inr(answer_value(answers, 'Q6', 'day'))}", "tone": "bad"},
+            {"label": "Night repeat rate", "value": ui.fmt_pct(answer_value(answers, "Q8")), "help": "Night customers with 2+ orders", "tone": "good"},
+            {"label": "Refund rate night", "value": ui.fmt_pct(answer_value(answers, "Q9", "night")), "help": f"Day {ui.fmt_pct(answer_value(answers, 'Q9', 'day'))}", "tone": "warn"},
         ]
     )
-    left, right = st.columns(2)
-    with left:
+    row1_left, row1_right = st.columns(2)
+    with row1_left:
         st.plotly_chart(
-            charts.night_day_metric(night_day, "cm_per_order", "Contribution margin per order", "INR"),
+            charts.night_day_metric(night_day, "orders", "Orders: night vs day", "orders"),
             width="stretch",
             config={"displayModeBar": False},
+            key="exec_orders_chart",
         )
-    with right:
+    with row1_right:
         st.plotly_chart(
-            charts.city_net_gmv(city),
+            charts.night_day_metric(night_day, "aov", "AOV: night vs day", "INR"),
             width="stretch",
             config={"displayModeBar": False},
+            key="exec_aov_chart",
         )
+    row2_left, row2_right = st.columns(2)
+    with row2_left:
+        st.plotly_chart(
+            charts.night_day_metric(night_day, "on_time_pct", "On-time: night vs day", "%"),
+            width="stretch",
+            config={"displayModeBar": False},
+            key="exec_ontime_chart",
+        )
+    with row2_right:
+        st.plotly_chart(
+            charts.night_day_metric(night_day, "cm_per_order", "CM per order: night vs day", "INR"),
+            width="stretch",
+            config={"displayModeBar": False},
+            key="exec_cm_chart",
+        )
+    ui.section("City concentration", "Net GMV by city; the selector is scoped to this chart only")
+    city_options = sorted(city["city"].tolist())
+    selected_cities = st.multiselect(
+        "City - city chart only",
+        city_options,
+        default=city_options,
+        key="exec_city",
+    )
+    st.caption("Scope: this selector changes only the city net-GMV chart. KPIs and the night/day scorecard stay full-period.")
+    st.caption(f"Showing {len(selected_cities)} of {len(city_options)} cities in the chart.")
+    st.plotly_chart(
+        charts.city_net_gmv(filter_by_city(city, selected_cities)),
+        width="stretch",
+        config={"displayModeBar": False},
+        key="exec_city_chart",
+    )
     ui.insight(
         "Night delivery has stronger on-time performance but a negative contribution margin. "
         "The night store fixed cost and higher night rider cost outweigh the lower night basket.",
         "warn",
     )
     ui.insight(
-        "All values are full-period verified aggregates. Filtering by city, week, hour band or experiment group is not "
-        "supported here because it requires the withheld customer-level dataset.",
+        "Only the city chart is filterable on this page. Week, hour and experiment-group filters are not available "
+        "because the aggregate tables do not contain those dimensions.",
         "info",
     )
+
+
+def _format_answer_value(metric, unit, value) -> str:
+    if pd.isna(value):
+        return ""
+    if metric in {"delivered_orders", "duplicate_extra_rows_removed", "raw_utc_timestamp_rows"} or unit in {"orders", "rows"}:
+        return f"{int(value):,}"
+    if unit in {"INR", "INR/order", "INR/user"}:
+        return f"{value:,.2f}"
+    return f"{value:,.6f}"
+
+
+def _format_answer_component(value) -> str:
+    if pd.isna(value):
+        return ""
+    if float(value).is_integer():
+        return f"{int(value):,}"
+    return f"{value:,.2f}"
 
 
 def page_questions(data: dict) -> None:
@@ -130,26 +202,27 @@ def page_questions(data: dict) -> None:
     answers = data["answer_table"].copy()
     answers["question_id"] = answers["question_id"].astype(str)
     ui.insight(
-        "These are the verified Phase 2 answers. They are not recalculated in this public release because the "
-        "customer-level dataset is withheld.",
+        "These are the verified Phase 2 answers. No filter widgets are shown on this page: the answers are "
+        "full-period and are not recalculated in this public release because the customer-level dataset is withheld.",
         "info",
     )
     for question_id in sorted(answers["question_id"].unique(), key=lambda q: int(q[1:])):
         subset = answers[answers["question_id"] == question_id]
         with st.expander(f"{question_id} - {subset['question'].iloc[0]}", expanded=question_id == "Q1"):
-            display = subset[
-                ["metric", "group", "value", "unit", "numerator", "denominator", "rank", "match", "definition"]
-            ].rename(
-                columns={
-                    "metric": "Metric",
-                    "group": "Group",
-                    "value": "Value",
-                    "unit": "Unit",
-                    "numerator": "Numerator",
-                    "denominator": "Denominator",
-                    "rank": "Rank",
-                    "match": "SQL = Python",
-                    "definition": "Definition",
+            display = pd.DataFrame(
+                {
+                    "Metric": subset["metric"],
+                    "Group": subset["group"],
+                    "Value": [
+                        _format_answer_value(metric, unit, value)
+                        for metric, unit, value in zip(subset["metric"], subset["unit"], subset["value"])
+                    ],
+                    "Unit": subset["unit"],
+                    "Numerator": subset["numerator"].map(_format_answer_component),
+                    "Denominator": subset["denominator"].map(_format_answer_component),
+                    "Rank": subset["rank"].map(lambda v: "" if pd.isna(v) else str(int(v))),
+                    "SQL = Python": subset["match"],
+                    "Definition": subset["definition"],
                 }
             )
             ui.data_table(display, height=170)
@@ -173,29 +246,104 @@ def page_unit_economics(data: dict) -> None:
     )
     aggregates = data["aggregates"]
     night_day = aggregates["ue_night_day"]
+    hours_frame = aggregates["ue_hour"]
+    city_frame = aggregates["ue_city"]
+    band_frame = aggregates["ue_city_band"]
     rows = night_day.set_index("period")
+
     ui.kpi_grid(
         [
-            {"label": "Night CM / order", "value": ui.fmt_inr(rows.loc["night", "cm_per_order"]), "help": "Includes night store cost"},
-            {"label": "Day CM / order", "value": ui.fmt_inr(rows.loc["day", "cm_per_order"]), "help": "No night store cost"},
-            {"label": "Night CM", "value": ui.fmt_inr(rows.loc["night", "contribution_margin"], compact=True), "help": f"{int(rows.loc['night', 'orders']):,} orders"},
-            {"label": "Day CM", "value": ui.fmt_inr(rows.loc["day", "contribution_margin"], compact=True), "help": f"{int(rows.loc['day', 'orders']):,} orders"},
+            {"label": "Night CM / order", "value": ui.fmt_inr(rows.loc["night", "cm_per_order"]), "help": "Includes night store cost", "tone": "bad"},
+            {"label": "Day CM / order", "value": ui.fmt_inr(rows.loc["day", "cm_per_order"]), "help": "No night store cost", "tone": "good"},
+            {"label": "Night CM", "value": ui.fmt_inr(rows.loc["night", "contribution_margin"], compact=True), "help": f"{int(rows.loc['night', 'orders']):,} orders", "tone": "bad"},
+            {"label": "Day CM", "value": ui.fmt_inr(rows.loc["day", "contribution_margin"], compact=True), "help": f"{int(rows.loc['day', 'orders']):,} orders", "tone": "good"},
         ]
     )
-    left, right = st.columns(2)
+
+    filter_col1, filter_col2, filter_col3 = st.columns(3)
+    with filter_col1:
+        period_choice = st.selectbox(
+            "Day / Night - waterfall and calculation table",
+            ["All", "Night", "Day"],
+            key="ue_period",
+        )
+    with filter_col2:
+        hour_options = sorted(hours_frame["hour_ist"].astype(int).tolist())
+        selected_hours = st.multiselect(
+            "Hour - hourly CM chart",
+            hour_options,
+            default=hour_options,
+            key="ue_hours",
+        )
+    with filter_col3:
+        city_options = sorted(city_frame["city"].tolist())
+        selected_cities = st.multiselect(
+            "City - city table and heatmap",
+            city_options,
+            default=city_options,
+            key="ue_cities",
+        )
+    st.caption(
+        "Each selector is scoped to its own visualisation. Week and experiment-group filters are not available on this page."
+    )
+    st.caption(
+        f"Hour chart: {len(selected_hours)} of {len(hour_options)} hours | "
+        f"City tables: {len(selected_cities)} of {len(city_options)} cities | Period: {period_choice}"
+    )
+
+    selected_periods = ["Night", "Day"] if period_choice == "All" else [period_choice]
+    waterfall_columns = st.columns(len(selected_periods))
+    for column, period in zip(waterfall_columns, selected_periods):
+        with column:
+            st.plotly_chart(
+                charts.waterfall(rows.loc[period.lower()], period),
+                width="stretch",
+                config={"displayModeBar": False},
+                key=f"ue_waterfall_{period.lower()}",
+            )
+    ui.section("Full calculation table", "Transposed for readability; values are unchanged from the verified report")
+    period_view = filter_by_period(night_day, period_choice).set_index("period").T
+    period_view.columns = [str(column).title() for column in period_view.columns]
+    period_view = period_view.reset_index().rename(columns={"index": "Metric"})
+    ui.data_table(period_view, height=370)
+
+    ui.section("Hourly margin", "Exact-hour selector; the red band marks 00:00-04:00")
+    st.plotly_chart(
+        charts.hour_cm(filter_by_hour(hours_frame, selected_hours)),
+        width="stretch",
+        config={"displayModeBar": False},
+        key="ue_hour_chart",
+    )
+
+    ui.section("City margin", "City selector applies to the chart and the summary table")
+    left, right = st.columns([1.15, 1])
     with left:
-        st.plotly_chart(charts.waterfall(rows.loc["night"], "night"), width="stretch", config={"displayModeBar": False})
+        st.plotly_chart(
+            charts.city_cm(filter_by_city(city_frame, selected_cities)),
+            width="stretch",
+            config={"displayModeBar": False},
+            key="ue_city_cm_chart",
+        )
     with right:
-        st.plotly_chart(charts.waterfall(rows.loc["day"], "day"), width="stretch", config={"displayModeBar": False})
-    ui.section("Full calculation table", "Aggregated from the verified business-analysis report")
-    ui.data_table(night_day, height=200)
-    left, right = st.columns(2)
-    with left:
-        st.plotly_chart(charts.hour_cm(aggregates["ue_hour"]), width="stretch", config={"displayModeBar": False})
-    with right:
-        st.plotly_chart(charts.city_cm(aggregates["ue_city"]), width="stretch", config={"displayModeBar": False})
+        city_view = filter_by_city(city_frame, selected_cities)[
+            ["city", "orders", "cm_per_order", "night_store_cost"]
+        ].rename(
+            columns={
+                "city": "City",
+                "orders": "Orders",
+                "cm_per_order": "CM/order",
+                "night_store_cost": "Night store",
+            }
+        )
+        ui.data_table(city_view, height=350)
+
     ui.section("City and hour band", "Night is the only band with negative per-order margin")
-    st.plotly_chart(charts.city_band_heatmap(aggregates["ue_city_band"]), width="stretch", config={"displayModeBar": False})
+    st.plotly_chart(
+        charts.city_band_heatmap(filter_by_city(band_frame, selected_cities)),
+        width="stretch",
+        config={"displayModeBar": False},
+        key="ue_city_band_heatmap",
+    )
 
 
 def page_city(data: dict) -> None:
@@ -203,7 +351,20 @@ def page_city(data: dict) -> None:
         "City Performance",
         "City-level aggregates: net GMV, orders, AOV, contribution margin and night mix.",
     )
-    city = city_performance(data["aggregates"], data["answer_table"])
+    city_all = city_performance(data["aggregates"], data["answer_table"])
+    city_options = sorted(city_all["city"].tolist())
+    selected_cities = st.multiselect(
+        "City - this page",
+        city_options,
+        default=city_options,
+        key="city_page",
+    )
+    st.caption("Scope: city table, both city charts and the city-hour-band heatmap.")
+    if not selected_cities:
+        st.warning("Select at least one city to display city performance.")
+        return
+    city = city_all[city_all["city"].isin(selected_cities)].copy()
+    st.caption(f"Showing {len(city)} of {len(city_all)} cities.")
     ui.kpi_grid(
         [
             {"label": "Top city by net GMV", "value": city.iloc[0]["city"], "help": ui.fmt_inr(city.iloc[0]["net_gmv"])},
@@ -229,13 +390,22 @@ def page_city(data: dict) -> None:
     ui.data_table(display, height=220)
     left, right = st.columns(2)
     with left:
-        st.plotly_chart(charts.city_net_gmv(city), width="stretch", config={"displayModeBar": False})
+        st.plotly_chart(charts.city_net_gmv(city), width="stretch", config={"displayModeBar": False}, key="city_net_gmv_chart")
     with right:
-        st.plotly_chart(charts.city_cm(city), width="stretch", config={"displayModeBar": False})
+        st.plotly_chart(charts.city_cm(city), width="stretch", config={"displayModeBar": False}, key="city_cm_chart")
     ui.insight(
         "Hyderabad and Gurugram have the most negative night CM per order despite similar per-order economics before "
         "the fixed store cost: their night volume is lower, so each order carries a larger share of the INR 524,400 city pool.",
         "warn",
+    )
+    ui.section("City and hour band", "Filtered to the selected cities; each city's bands still sum to its city orders")
+    st.plotly_chart(
+        charts.city_band_heatmap(
+            filter_by_city(data["aggregates"]["ue_city_band"], selected_cities)
+        ),
+        width="stretch",
+        config={"displayModeBar": False},
+        key="city_band_heatmap",
     )
 
 
@@ -247,49 +417,155 @@ def page_experiment(data: dict) -> None:
     aggregates = data["aggregates"]
     metrics = aggregates["experiment_metrics"]
     tests = aggregates["experiment_tests"].set_index("test")
+    group_options = ["control", "free_delivery"]
+    selected_groups = st.multiselect(
+        "Experiment group - snapshot, frequency and weekly chart",
+        group_options,
+        default=group_options,
+        key="exp_groups",
+    )
+    week_options = aggregates["experiment_weekly"]["week_start"].tolist()
+    selected_weeks = st.multiselect(
+        "Week - weekly novelty chart and table",
+        week_options,
+        default=week_options,
+        key="exp_weeks",
+    )
+    st.caption(
+        "Scope: group selector affects the group snapshot, frequency table and weekly chart. "
+        "Week selector affects the weekly novelty chart/table only. Comparison statistics always keep both groups."
+    )
+    st.caption(f"Groups: {len(selected_groups)} of 2 | Weeks: {len(selected_weeks)} of {len(week_options)}")
+    primary_group = "free_delivery" if "free_delivery" in selected_groups else "control"
+    group_label = "Free delivery" if primary_group == "free_delivery" else "Control"
+
+    def metric_row(name):
+        return experiment_metric(aggregates, name)
+
     ui.kpi_grid(
         [
-            {"label": "Night conversion", "value": ui.fmt_pct(100 * (experiment_metric(aggregates, "Night conversion")["free_delivery"] if experiment_metric(aggregates, "Night conversion") is not None else np.nan)), "help": "Free delivery"},
-            {"label": "Orders / user", "value": ui.fmt_num(experiment_metric(aggregates, "Night orders per assigned user")["free_delivery"], 4), "help": "Free delivery"},
-            {"label": "Night AOV", "value": ui.fmt_inr(experiment_metric(aggregates, "Night AOV")["free_delivery"]), "help": "Free delivery"},
-            {"label": "Night repeat rate", "value": ui.fmt_pct(100 * experiment_metric(aggregates, "Night repeat rate")["free_delivery"] if experiment_metric(aggregates, "Night repeat rate") is not None else np.nan), "help": "Free delivery"},
+            {"label": "Night conversion", "value": ui.fmt_pct(100 * metric_row("Night conversion")[primary_group]), "help": group_label, "tone": "neutral"},
+            {"label": "Orders / user", "value": ui.fmt_num(metric_row("Night orders per assigned user")[primary_group], 4), "help": group_label, "tone": "good"},
+            {"label": "Night AOV", "value": ui.fmt_inr(metric_row("Night AOV")[primary_group]), "help": group_label, "tone": "neutral"},
+            {"label": "CM / user", "value": ui.fmt_inr(metric_row("Night contribution margin per assigned user")[primary_group]), "help": group_label, "tone": "bad"},
+            {"label": "Night repeat rate", "value": ui.fmt_pct(100 * metric_row("Night repeat rate")[primary_group]), "help": group_label, "tone": "good"},
         ]
     )
     left, right = st.columns(2)
     with left:
-        st.plotly_chart(charts.experiment_metric(metrics, "Night conversion", "Night conversion", "%"), width="stretch", config={"displayModeBar": False})
+        st.plotly_chart(
+            charts.experiment_metric(
+                metrics, "Night conversion", "Night conversion", "%", groups=selected_groups
+            ),
+            width="stretch",
+            config={"displayModeBar": False},
+            key="exp_conversion_chart",
+        )
     with right:
-        st.plotly_chart(charts.experiment_metric(metrics, "Night orders per assigned user", "Night orders per assigned user", "orders/user"), width="stretch", config={"displayModeBar": False})
-    ui.section("Primary metrics", "Two-sided tests; 95% CI for the difference")
-    display = metrics.rename(
+        st.plotly_chart(
+            charts.experiment_metric(
+                metrics,
+                "Night orders per assigned user",
+                "Night orders per assigned user",
+                "orders/user",
+                groups=selected_groups,
+            ),
+            width="stretch",
+            config={"displayModeBar": False},
+            key="exp_orders_chart",
+        )
+    ui.section("Primary metrics", "Two-sided tests; group values and p-values")
+    display = metrics[["metric", "unit", "control", "free_delivery", "difference", "p_value"]].rename(
         columns={
             "metric": "Metric",
             "unit": "Unit",
             "control": "Control",
             "free_delivery": "Free delivery",
             "difference": "Difference",
-            "lift_pct": "Lift %",
-            "lift_ci_low": "Lift CI low",
-            "lift_ci_high": "Lift CI high",
-            "diff_ci_low": "Diff CI low",
-            "diff_ci_high": "Diff CI high",
             "p_value": "p-value",
-            "test": "Test",
         }
     )
-    ui.data_table(display, height=280)
+    ui.data_table(display, height=230)
+    ui.section("Effect size and uncertainty", "Lift is n/a where the control baseline is negative or zero")
+    uncertainty = pd.DataFrame(
+        {
+            "Metric": metrics["metric"],
+            "Lift %": metrics["lift_pct"].map(lambda v: "n/a" if pd.isna(v) else f"{v:+.2f}%"),
+            "95% CI lift": metrics.apply(
+                lambda r: "n/a"
+                if pd.isna(r["lift_ci_low"])
+                else f"[{r['lift_ci_low']:+.2f}%, {r['lift_ci_high']:+.2f}%]",
+                axis=1,
+            ),
+            "95% CI difference": metrics.apply(
+                lambda r: f"[{r['diff_ci_low']:+.4f}, {r['diff_ci_high']:+.4f}]", axis=1
+            ),
+            "Test": metrics["test"],
+        }
+    )
+    ui.data_table(uncertainty, height=230)
+    ui.section("Group snapshot", "Wide group columns reshaped to long format; values are unchanged")
+    snapshot = melt_group_columns(
+        metrics[["metric", "unit", "control", "free_delivery"]],
+        id_vars=["metric", "unit"],
+    )
+    snapshot = snapshot[snapshot["experiment_group"].isin(selected_groups)]
+    ui.data_table(
+        snapshot.rename(
+            columns={
+                "metric": "Metric",
+                "unit": "Unit",
+                "experiment_group": "Group",
+                "value": "Value",
+            }
+        ),
+        height=240,
+    )
     ui.insight(
         f"Frequency changed materially, but conversion did not: the city balance chi-square p is "
         f"{tests.loc['city_distribution_chi_square', 'p_value']:.4f} and the night-frequency distribution p is "
         f"{tests.loc['night_frequency_chi_square', 'p_value']:.3g}.",
         "info",
     )
+    frequency = aggregates["experiment_frequency"]
+    weekly = filter_by_weeks(aggregates["experiment_weekly"], selected_weeks)
     left, right = st.columns(2)
     with left:
-        st.plotly_chart(charts.experiment_frequency(aggregates["experiment_frequency"]), width="stretch", config={"displayModeBar": False})
+        st.plotly_chart(
+            charts.experiment_frequency(
+                frequency[frequency["experiment_group"].isin(selected_groups)]
+            ),
+            width="stretch",
+            config={"displayModeBar": False},
+            key="exp_frequency_chart",
+        )
     with right:
-        st.plotly_chart(charts.weekly_novelty(aggregates["experiment_weekly"]), width="stretch", config={"displayModeBar": False})
-    ui.section("Randomisation balance", "Pre-launch characteristics; |SMD| < 0.04 on every row")
+        st.plotly_chart(
+            charts.weekly_novelty(weekly, groups=selected_groups),
+            width="stretch",
+            config={"displayModeBar": False},
+            key="exp_weekly_chart",
+        )
+    ui.section("Weekly novelty detail", "`control`/`free_delivery` are weekly rates; `cumulative_*` are cumulative through that week")
+    if weekly.empty:
+        ui.empty_state("No weeks selected.")
+    else:
+        ui.data_table(
+            weekly.rename(
+                columns={
+                    "week_start": "Week",
+                    "control": "Control weekly rate",
+                    "free_delivery": "Free delivery weekly rate",
+                    "lift_pct": "Weekly lift %",
+                    "cumulative_control": "Cumulative control",
+                    "cumulative_free_delivery": "Cumulative free delivery",
+                    "cumulative_lift_pct": "Cumulative lift %",
+                    "days_covered": "Days covered",
+                }
+            ),
+            height=260,
+        )
+    ui.section("Randomisation balance", "Pre-launch characteristics; |SMD| < 0.04 on every row. Balance compares groups and is not filtered.")
     ui.data_table(
         aggregates["experiment_balance"].rename(
             columns={
@@ -316,20 +592,35 @@ def page_forecast(data: dict) -> None:
         "Forecast",
         "Four-week night-demand planning range. The naive baseline was selected after a chronological holdout; this is not a guarantee.",
     )
+    forecast_all = data["aggregates"]["forecast"]
+    week_options = forecast_all["week_start"].tolist()
+    selected_weeks = st.multiselect(
+        "Week - forecast chart and table",
+        week_options,
+        default=week_options,
+        key="forecast_weeks",
+    )
+    st.caption("Scope: this selector changes the forecast chart and table. Actual history and forecast values stay labelled separately.")
+    st.caption(f"Showing {len(selected_weeks)} of {len(week_options)} weeks.")
     history, future = forecast_frames(data["aggregates"])
-    st.plotly_chart(charts.forecast_chart(history, future), width="stretch", config={"displayModeBar": False})
-    ui.section("Weekly forecast", "Point estimate with 80% and 95% residual-based intervals")
-    display = future.rename(
+    history = filter_by_weeks(history, selected_weeks)
+    future = filter_by_weeks(future, selected_weeks)
+    st.plotly_chart(charts.forecast_chart(history, future), width="stretch", config={"displayModeBar": False}, key="forecast_chart")
+    ui.section("Weekly detail", "Actual history and forecast are separate rows; intervals apply only to forecasts")
+    combined = filter_by_weeks(forecast_all, selected_weeks)
+    display = combined.rename(
         columns={
+            "record_type": "Record type",
             "week_start": "Week starting",
+            "actual_orders": "Actual orders",
             "point_forecast": "Point forecast",
             "lower_80": "80% low",
             "upper_80": "80% high",
             "lower_95": "95% low",
             "upper_95": "95% high",
         }
-    )[["Week starting", "Point forecast", "80% low", "80% high", "95% low", "95% high"]]
-    ui.data_table(display, height=220)
+    )[["Record type", "Week starting", "Actual orders", "Point forecast", "80% low", "80% high", "95% low", "95% high"]]
+    ui.data_table(display, height=320)
     ui.insight(
         "The series has only eight complete post-launch weeks. Intervals reflect residual noise, not model-selection or "
         "structural-change uncertainty; the free-delivery experiment and future pricing are not modelled.",
@@ -343,6 +634,9 @@ def page_simulator(data: dict) -> None:
     ui.page_header(
         "Simulator",
         "A deterministic planning calculator. Your assumptions are shown separately from the verified observed aggregates.",
+    )
+    st.caption(
+        "No page filters are provided here: the inputs below are user assumptions and the observed panel is a full-period aggregate."
     )
     observed = default_simulator_inputs(data["aggregates"])
     ui.section("Observed historical night economics", "Verified aggregates - read-only")
@@ -417,9 +711,9 @@ def page_simulator(data: dict) -> None:
         )
     left, right = st.columns(2)
     with left:
-        st.plotly_chart(charts.simulator_volume(simulator_volume_curve(inputs), result["break_even_volume"]), width="stretch", config={"displayModeBar": False})
+        st.plotly_chart(charts.simulator_volume(simulator_volume_curve(inputs), result["break_even_volume"]), width="stretch", config={"displayModeBar": False}, key="sim_volume_chart")
     with right:
-        st.plotly_chart(charts.simulator_tornado(simulator_tornado(inputs)), width="stretch", config={"displayModeBar": False})
+        st.plotly_chart(charts.simulator_tornado(simulator_tornado(inputs)), width="stretch", config={"displayModeBar": False}, key="sim_tornado_chart")
     ui.insight("This is a deterministic calculator, not a demand forecast. It does not estimate how customers respond to price or fee changes.", "info")
 
 

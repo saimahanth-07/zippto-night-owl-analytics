@@ -14,7 +14,7 @@ import pandas as pd
 import pytest
 from streamlit.testing.v1 import AppTest
 
-from dashboard import queries
+from dashboard import charts, queries
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "dashboard" / "app.py"
@@ -51,6 +51,109 @@ def test_aggregate_files_are_small_tables():
         assert len(frame) < 100, f"{name} has {len(frame)} rows"
         forbidden = {"customer_id", "order_id", "rider_id", "store_id"} & set(frame.columns)
         assert not forbidden, f"{name} has identifier columns {forbidden}"
+
+
+def test_page_scoped_filter_helpers():
+    aggregates = queries.load_public_data()["aggregates"]
+
+    city = aggregates["ue_city"]
+    mumbai = queries.filter_by_city(city, ["Mumbai"])
+    assert len(mumbai) == 1
+    assert mumbai.iloc[0]["city"] == "Mumbai"
+    assert mumbai["orders"].sum() == city.loc[city["city"] == "Mumbai", "orders"].sum()
+
+    hours = aggregates["ue_hour"]
+    night_hours = queries.filter_by_hour(hours, [0, 1, 2, 3])
+    assert set(night_hours["hour_ist"]) == {0, 1, 2, 3}
+    assert night_hours["orders"].sum() < hours["orders"].sum()
+
+    night = queries.filter_by_period(aggregates["ue_night_day"], "Night")
+    assert len(night) == 1
+    assert night.iloc[0]["period"] == "night"
+
+    weekly = queries.filter_by_weeks(
+        aggregates["experiment_weekly"], ["2026-10-05"]
+    )
+    assert len(weekly) == 1
+    assert weekly.iloc[0]["week_start"] == "2026-10-05"
+
+    forecast = queries.filter_by_weeks(aggregates["forecast"], ["2026-11-23"])
+    assert len(forecast) == 1
+    assert forecast.iloc[0]["record_type"] == "forecast"
+
+
+def test_melt_group_columns_preserves_wide_values():
+    metrics = queries.load_public_data()["aggregates"]["experiment_metrics"]
+    long = queries.melt_group_columns(
+        metrics[["metric", "control", "free_delivery"]], id_vars=["metric"]
+    )
+    assert set(long["experiment_group"]) == {"control", "free_delivery"}
+    for _, row in metrics.iterrows():
+        for group in ["control", "free_delivery"]:
+            value = long[
+                (long["metric"] == row["metric"]) & (long["experiment_group"] == group)
+            ]["value"].iloc[0]
+            assert value == pytest.approx(row[group])
+
+
+def test_aggregate_totals_reconcile():
+    data = queries.load_public_data()
+    aggregates = data["aggregates"]
+    answers = data["answer_table"]
+    post_launch_orders = float(
+        answers[(answers["question_id"] == "Q3") & (answers["group"] == "all")][
+            "denominator"
+        ].iloc[0]
+    )
+    for name in ["ue_hour", "ue_night_day", "ue_city", "ue_city_band"]:
+        assert aggregates[name]["orders"].sum() == pytest.approx(post_launch_orders)
+    band_by_city = aggregates["ue_city_band"].groupby("city")["orders"].sum()
+    city_orders = aggregates["ue_city"].set_index("city")["orders"]
+    assert band_by_city.sort_index().equals(city_orders.sort_index())
+
+
+def test_filter_availability_matrix_is_documented():
+    matrix = pd.DataFrame(queries.FILTER_AVAILABILITY)
+    assert set(matrix["Filter"]) == {"City", "Week", "Hour", "Experiment group"}
+    assert matrix["Scope"].str.len().gt(0).all()
+
+
+def test_charts_update_with_scoped_filters():
+    public = queries.load_public_data()
+    aggregates = public["aggregates"]
+
+    city = queries.city_performance(aggregates, public["answer_table"])
+    full_city = charts.city_net_gmv(city)
+    mumbai = queries.filter_by_city(city, ["Mumbai"])
+    one_city = charts.city_net_gmv(mumbai)
+    assert len(full_city.data[0].x) == 4
+    assert len(one_city.data[0].x) == 1
+    assert one_city.data[0].x[0] == pytest.approx(mumbai["net_gmv"].iloc[0])
+
+    hours = charts.hour_cm(queries.filter_by_hour(aggregates["ue_hour"], [0, 1]))
+    assert len(hours.data[0].x) == 2
+
+    metrics = aggregates["experiment_metrics"]
+    control_only = charts.experiment_metric(
+        metrics, "Night conversion", "Night conversion", "%", groups=["control"]
+    )
+    assert len(control_only.data[0].x) == 1
+    assert control_only.data[0].x[0] == "Control"
+
+    weekly = charts.weekly_novelty(
+        queries.filter_by_weeks(aggregates["experiment_weekly"], ["2026-10-05"]),
+        groups=["control"],
+    )
+    assert len(weekly.data) == 1
+
+    band = charts.city_band_heatmap(queries.filter_by_city(aggregates["ue_city_band"], ["Mumbai"]))
+    assert len(band.data[0].y) == 1
+
+    history, future = queries.forecast_frames(aggregates)
+    history_only = charts.forecast_chart(history, future.iloc[0:0])
+    forecast_only = charts.forecast_chart(history.iloc[0:0], future)
+    assert len(history_only.data) == 1
+    assert len(forecast_only.data) == 3  # upper band, lower band, forecast line
 
 
 # ---------------------------------------------------------------------------
@@ -230,3 +333,69 @@ def test_public_dashboard_starts_and_all_pages_render():
         at.sidebar.radio[0].set_value(page)
         at.run()
         assert not at.exception, f"{page}: {[e.value for e in at.exception]}"
+
+
+def _captions(at) -> list[str]:
+    return [caption.value for caption in at.caption]
+
+
+def test_scoped_filters_change_intended_selection_only():
+    at = AppTest.from_file(str(APP), default_timeout=120).run()
+
+    # Executive: city filter changes only the city chart scope caption.
+    kpi_before = [m.value for m in at.markdown if "Delivered orders" in m.value]
+    at.multiselect(key="exec_city").set_value(["Mumbai"])
+    at.run()
+    assert not at.exception
+    assert any("Showing 1 of 4 cities in the chart." in caption for caption in _captions(at))
+    kpi_after = [m.value for m in at.markdown if "Delivered orders" in m.value]
+    assert kpi_before == kpi_after
+
+    # Unit Economics: three independent selectors.
+    at.sidebar.radio[0].set_value("Unit Economics")
+    at.run()
+    at.multiselect(key="ue_hours").set_value([0, 1])
+    at.multiselect(key="ue_cities").set_value(["Mumbai"])
+    at.selectbox(key="ue_period").set_value("Night")
+    at.run()
+    assert not at.exception
+    assert any(
+        "Hour chart: 2 of 22 hours | City tables: 1 of 4 cities | Period: Night" in caption
+        for caption in _captions(at)
+    )
+
+    # City Performance: multiselect, then empty selection.
+    at.sidebar.radio[0].set_value("City Performance")
+    at.run()
+    at.multiselect(key="city_page").set_value(["Mumbai"])
+    at.run()
+    assert not at.exception
+    assert any("Showing 1 of 4 cities." in caption for caption in _captions(at))
+    at.multiselect(key="city_page").set_value([])
+    at.run()
+    assert not at.exception
+    assert at.warning
+
+    # Experiment: group and week selectors.
+    at.sidebar.radio[0].set_value("Experiment Analysis")
+    at.run()
+    at.multiselect(key="exp_groups").set_value(["free_delivery"])
+    at.multiselect(key="exp_weeks").set_value(["2026-10-05"])
+    at.run()
+    assert not at.exception
+    assert any("Groups: 1 of 2 | Weeks: 1 of 8" in caption for caption in _captions(at))
+
+    # Forecast: week selector.
+    at.sidebar.radio[0].set_value("Forecast")
+    at.run()
+    at.multiselect(key="forecast_weeks").set_value(["2026-11-23", "2026-11-30"])
+    at.run()
+    assert not at.exception
+    assert any("Showing 2 of 12 weeks." in caption for caption in _captions(at))
+
+    # Simulator remains interactive.
+    at.sidebar.radio[0].set_value("Simulator")
+    at.run()
+    at.number_input(key="pub_volume").set_value(50_000)
+    at.run()
+    assert not at.exception

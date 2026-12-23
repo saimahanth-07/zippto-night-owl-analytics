@@ -76,6 +76,74 @@ def load_public_data() -> dict:
     }
 
 
+FILTER_AVAILABILITY = [
+    {
+        "Filter": "City",
+        "Where it applies": "Executive city chart; Unit Economics city tables/heatmap; City Performance",
+        "Scope": "Only tables with a city column. Never applied to hour, week or experiment tables.",
+    },
+    {
+        "Filter": "Week",
+        "Where it applies": "Forecast; Experiment weekly novelty",
+        "Scope": "Only tables with week_start. Full-period and cumulative aggregates are not relabelled as weekly.",
+    },
+    {
+        "Filter": "Hour",
+        "Where it applies": "Unit Economics hourly chart; city-band heatmap; Day/Night tables",
+        "Scope": "Exact hour only in ue_hour. ue_city_band has hour bands, not exact hours.",
+    },
+    {
+        "Filter": "Experiment group",
+        "Where it applies": "Experiment Analysis group snapshot, frequency table and weekly chart",
+        "Scope": "Wide group columns are reshaped to long format. The comparison table always keeps both groups.",
+    },
+]
+
+
+def filter_by_city(frame: pd.DataFrame, cities) -> pd.DataFrame:
+    if not cities:
+        return frame.iloc[0:0].copy()
+    return frame[frame["city"].isin(list(cities))].copy()
+
+
+def filter_by_hour(frame: pd.DataFrame, hours) -> pd.DataFrame:
+    if not hours:
+        return frame.iloc[0:0].copy()
+    return frame[frame["hour_ist"].isin(list(hours))].copy()
+
+
+def filter_by_period(frame: pd.DataFrame, period: str) -> pd.DataFrame:
+    if period == "All":
+        return frame.copy()
+    return frame[frame["period"].astype(str).str.lower() == period.lower()].copy()
+
+
+def filter_by_weeks(frame: pd.DataFrame, weeks) -> pd.DataFrame:
+    if not weeks:
+        return frame.iloc[0:0].copy()
+    return frame[frame["week_start"].isin(list(weeks))].copy()
+
+
+def melt_group_columns(
+    frame: pd.DataFrame,
+    group_columns=("control", "free_delivery"),
+    id_vars=None,
+    value_name: str = "value",
+) -> pd.DataFrame:
+    """Reshape wide group columns to long format without changing values."""
+    value_vars = [column for column in group_columns if column in frame.columns]
+    if not value_vars:
+        return pd.DataFrame()
+    if id_vars is None:
+        id_vars = [column for column in frame.columns if column not in value_vars]
+    return frame.melt(
+        id_vars=id_vars,
+        value_vars=value_vars,
+        var_name="experiment_group",
+        value_name=value_name,
+    )
+
+
 def answer_rows(answer_table: pd.DataFrame, question_id: str) -> pd.DataFrame:
     return answer_table[answer_table["question_id"].astype(str) == question_id]
 

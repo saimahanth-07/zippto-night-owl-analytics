@@ -34,16 +34,20 @@ The public dashboard has seven pages:
 6. Forecast
 7. Simulator
 
-## What is unavailable, and why
+## Filters: page-scoped, not global
 
-Because customer-level data is withheld, this public release does **not** provide:
+Filters are shown only where the aggregate table contains the exact dimension. The in-app **Filter availability** panel lists the same matrix.
 
-- city / week / hour-band / experiment-group filters,
-- drill-down tables of underlying order or customer records,
-- recomputation of metrics on arbitrary filter selections,
-- per-customer experiment denominators or customer-level repeat patterns.
+| Filter | Applies to | Does not apply to |
+|---|---|---|
+| **City** | Executive city chart; Unit Economics city chart/heatmap; City Performance | Hour, week or experiment tables |
+| **Week** | Forecast chart/table; Experiment weekly novelty | Full-period `ue_*` tables and cumulative experiment metrics |
+| **Hour** | Unit Economics hourly chart; city-band heatmap; Day/Night tables | Experiment results (night-only aggregates) |
+| **Experiment group** | Experiment group snapshot, frequency table and weekly chart | `ue_*` tables, forecast or simulator |
 
-The pages show verified aggregates and clearly label them. Nothing is recalculated from customer-level data, and no records are invented.
+There is no global filter bar. No city-week or city-hour cross-tab is fabricated, and no aggregate is proportionally allocated to create a missing dimension.
+
+Because customer-level data is withheld, this public release also does **not** provide drill-down tables of underlying order or customer records, recomputation on arbitrary filter combinations, or customer-level repeat patterns. The pages show verified aggregates and clearly label them; no records are invented.
 
 ## AI judgment and validation
 
@@ -82,7 +86,7 @@ The public tests cover the 12 answers, SQL presence, aggregate loading, simulato
 
 ## Limitations
 
-- All results are full-period aggregates; filters and drill-downs are not available.
+- Most results are full-period aggregates. Filters are available only on the page-scoped charts/tables listed above; drill-downs are not available.
 - The forecast is a planning estimate, not a guarantee.
 - The simulator is a deterministic calculator, not a demand model.
 - See `docs/PUBLIC_RELEASE_NOTES.md` for the full release notes and open items.
