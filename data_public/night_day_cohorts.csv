@@ -1,0 +1,3 @@
+cohort,customers,day_active_customers,pct_with_day_orders,day_orders,day_gmv,avg_day_orders_per_customer,avg_day_gmv_per_customer,day_aov,repeat_day_customers,repeat_day_pct,repeat_day_pct_active
+Night users,8968,7740,86.306869,30842,17725652.68,3.439117,1976.544679,574.724489,6224,69.402319,80.413437
+Non-night users,33032,28612,86.619036,113541,65337998.5,3.437303,1978.021267,575.457311,22931,69.420562,80.144695

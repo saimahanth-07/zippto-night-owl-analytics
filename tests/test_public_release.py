@@ -81,6 +81,23 @@ def test_page_scoped_filter_helpers():
     assert len(forecast) == 1
     assert forecast.iloc[0]["record_type"] == "forecast"
 
+    bands = queries.filter_by_hour_band(aggregates["ue_city_band"], ["00-03 Night"])
+    assert set(bands["hour_band"]) == {"00-03 Night"}
+    assert len(bands) == 4
+
+
+def test_m5_scorecard_has_required_metrics():
+    data = queries.load_public_data()
+    scorecard = queries.m5_scorecard(data["aggregates"], data["answer_table"]).set_index("Metric")
+    assert scorecard.loc["Orders (since launch)", "Value"] == "173,726"
+    assert scorecard.loc["GMV (since launch)", "Value"] == "97,003,805.44"
+    assert scorecard.loc["AOV (since launch)", "Value"] == "558.37"
+    assert scorecard.loc["CM per order - night", "Value"] == "-22.78"
+    assert scorecard.loc["CM per order - day", "Value"] == "97.17"
+    assert scorecard.loc["Repeat rate", "Value"] == "85.72%"
+    assert scorecard.loc["On-time - night", "Value"] == "80.31%"
+    assert scorecard.loc["On-time - day", "Value"] == "66.58%"
+
 
 def test_melt_group_columns_preserves_wide_values():
     metrics = queries.load_public_data()["aggregates"]["experiment_metrics"]
@@ -137,8 +154,8 @@ def test_charts_update_with_scoped_filters():
     control_only = charts.experiment_metric(
         metrics, "Night conversion", "Night conversion", "%", groups=["control"]
     )
-    assert len(control_only.data[0].x) == 1
-    assert control_only.data[0].x[0] == "Control"
+    assert len(control_only.data[0].y) == 1
+    assert control_only.data[0].y[0] == "Control"
 
     weekly = charts.weekly_novelty(
         queries.filter_by_weeks(aggregates["experiment_weekly"], ["2026-10-05"]),
@@ -148,12 +165,24 @@ def test_charts_update_with_scoped_filters():
 
     band = charts.city_band_heatmap(queries.filter_by_city(aggregates["ue_city_band"], ["Mumbai"]))
     assert len(band.data[0].y) == 1
+    one_band = charts.city_band_heatmap(
+        queries.filter_by_hour_band(
+            queries.filter_by_city(aggregates["ue_city_band"], ["Mumbai"]), ["00-03 Night"]
+        )
+    )
+    assert len(one_band.data[0].x) == 1
 
     history, future = queries.forecast_frames(aggregates)
     history_only = charts.forecast_chart(history, future.iloc[0:0])
     forecast_only = charts.forecast_chart(history.iloc[0:0], future)
     assert len(history_only.data) == 1
     assert len(forecast_only.data) == 3  # upper band, lower band, forecast line
+
+    cohort_chart = charts.cohort_metric(
+        aggregates["night_day_cohorts"], "pct_with_day_orders", "% with daytime orders", "%"
+    )
+    assert len(cohort_chart.data[0].x) == 2
+    assert list(cohort_chart.data[0].x) == ["Night users", "Non-night users"]
 
 
 # ---------------------------------------------------------------------------
@@ -229,6 +258,7 @@ def test_aggregate_data_loads():
     assert len(aggregates["ue_city_band"]) == 24
     assert len(aggregates["experiment_metrics"]) == 5
     assert len(aggregates["forecast"]) == 12
+    assert len(aggregates["night_day_cohorts"]) == 2
     assert data["refresh_ts"] is not None
 
 
@@ -261,6 +291,21 @@ def test_city_aggregates_agree_with_answer_table():
     for name in ["Bengaluru", "Mumbai", "Gurugram", "Hyderabad"]:
         assert city.loc[name, "net_gmv"] == pytest.approx(float(net[name]))
         assert city.loc[name, "night_cm_per_order"] == pytest.approx(float(night_cm[name]))
+
+
+def test_night_day_cohort_aggregates():
+    cohorts = queries.load_public_data()["aggregates"]["night_day_cohorts"].set_index("cohort")
+    assert int(cohorts["customers"].sum()) == 42_000
+    assert int(cohorts.loc["Night users", "customers"]) == 8_968
+    assert int(cohorts.loc["Non-night users", "customers"]) == 33_032
+    assert cohorts.loc["Night users", "pct_with_day_orders"] == pytest.approx(86.306869)
+    assert cohorts.loc["Non-night users", "pct_with_day_orders"] == pytest.approx(86.619036)
+    assert cohorts.loc["Night users", "avg_day_orders_per_customer"] == pytest.approx(3.439117)
+    assert cohorts.loc["Non-night users", "avg_day_orders_per_customer"] == pytest.approx(3.437303)
+    assert cohorts.loc["Night users", "day_aov"] == pytest.approx(574.724489)
+    assert cohorts.loc["Non-night users", "day_aov"] == pytest.approx(575.457311)
+    assert cohorts.loc["Night users", "repeat_day_pct"] == pytest.approx(69.402319)
+    assert cohorts.loc["Non-night users", "repeat_day_pct"] == pytest.approx(69.420562)
 
 
 def test_experiment_aggregates_agree_with_answer_table():
@@ -321,6 +366,7 @@ PAGES = [
     "Unit Economics",
     "City Performance",
     "Experiment Analysis",
+    "Bonus: Night vs Day Customers",
     "Forecast",
     "Simulator",
 ]
@@ -356,11 +402,13 @@ def test_scoped_filters_change_intended_selection_only():
     at.run()
     at.multiselect(key="ue_hours").set_value([0, 1])
     at.multiselect(key="ue_cities").set_value(["Mumbai"])
+    at.multiselect(key="ue_bands").set_value(["00-03 Night"])
     at.selectbox(key="ue_period").set_value("Night")
     at.run()
     assert not at.exception
     assert any(
-        "Hour chart: 2 of 22 hours | City tables: 1 of 4 cities | Period: Night" in caption
+        "Hour chart: 2 of 22 hours | City tables: 1 of 4 cities | Bands: 1 of 6 | Period: Night"
+        in caption
         for caption in _captions(at)
     )
 
@@ -370,7 +418,7 @@ def test_scoped_filters_change_intended_selection_only():
     at.multiselect(key="city_page").set_value(["Mumbai"])
     at.run()
     assert not at.exception
-    assert any("Showing 1 of 4 cities." in caption for caption in _captions(at))
+    assert any(caption.startswith("Showing 1 of 4 cities") for caption in _captions(at))
     at.multiselect(key="city_page").set_value([])
     at.run()
     assert not at.exception
@@ -399,3 +447,29 @@ def test_scoped_filters_change_intended_selection_only():
     at.number_input(key="pub_volume").set_value(50_000)
     at.run()
     assert not at.exception
+
+
+def test_drilldowns_exist_on_supported_pages():
+    at = AppTest.from_file(str(APP), default_timeout=120).run()
+    expected = {
+        "Executive Overview": "Drill-down: city aggregates for the selected cities",
+        "Unit Economics": "Drill-down: hour rows and city-hour-band rows",
+        "City Performance": "Drill-down: city-hour-band table",
+        "Experiment Analysis": "Drill-down: weekly novelty detail",
+        "Bonus: Night vs Day Customers": "Drill-down: aggregate cohort data",
+        "Forecast": "Drill-down: weekly forecast detail",
+        "Simulator": "Drill-down: +/-10% sensitivity table",
+    }
+    for page, label in expected.items():
+        at.sidebar.radio[0].set_value(page)
+        at.run()
+        assert not at.exception, page
+        labels = [expander.label for expander in at.expander]
+        assert label in labels, f"{page}: {labels}"
+
+    at.sidebar.radio[0].set_value("Business Questions")
+    at.run()
+    question_expanders = [
+        expander.label for expander in at.expander if expander.label.startswith("Q")
+    ]
+    assert len(question_expanders) == 12

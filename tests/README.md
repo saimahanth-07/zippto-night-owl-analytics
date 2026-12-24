@@ -14,6 +14,6 @@ They cover:
 - agreement between aggregate tables and the answer table,
 - simulator arithmetic and break-even,
 - forecast interval ordering,
-- startup of all seven public dashboard pages.
+- startup of all eight public dashboard pages.
 
 Tests that require the customer-level dataset are not included in this public release.

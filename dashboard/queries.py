@@ -36,6 +36,7 @@ REQUIRED_AGGREGATES = [
     "experiment_tests",
     "forecast",
     "simulator_defaults",
+    "night_day_cohorts",
 ]
 
 
@@ -122,6 +123,34 @@ def filter_by_weeks(frame: pd.DataFrame, weeks) -> pd.DataFrame:
     if not weeks:
         return frame.iloc[0:0].copy()
     return frame[frame["week_start"].isin(list(weeks))].copy()
+
+
+def filter_by_hour_band(frame: pd.DataFrame, bands) -> pd.DataFrame:
+    if not bands:
+        return frame.iloc[0:0].copy()
+    return frame[frame["hour_band"].isin(list(bands))].copy()
+
+
+def m5_scorecard(aggregates: dict, answer_table: pd.DataFrame) -> pd.DataFrame:
+    """The six required M5 metrics from verified aggregates, with no new data."""
+    unit = aggregates["ue_night_day"]
+    orders = float(unit["orders"].sum())
+    gmv = float(unit["gmv"].sum())
+    night = unit[unit["period"].astype(str).str.lower() == "night"].iloc[0]
+    day = unit[unit["period"].astype(str).str.lower() == "day"].iloc[0]
+    return pd.DataFrame(
+        [
+            ["Orders (since launch)", f"{int(orders):,}", "orders", "ue_night_day"],
+            ["GMV (since launch)", f"{gmv:,.2f}", "INR", "ue_night_day"],
+            ["AOV (since launch)", f"{gmv / orders:,.2f}", "INR/order", "GMV / orders"],
+            ["CM per order - night", f"{night['cm_per_order']:,.2f}", "INR/order", "Q6 / ue_night_day"],
+            ["CM per order - day", f"{day['cm_per_order']:,.2f}", "INR/order", "Q6 / ue_night_day"],
+            ["Repeat rate", f"{answer_value(answer_table, 'Q8'):,.2f}%", "%", "Q8"],
+            ["On-time - night", f"{answer_value(answer_table, 'Q5', 'night'):,.2f}%", "%", "Q5"],
+            ["On-time - day", f"{answer_value(answer_table, 'Q5', 'day'):,.2f}%", "%", "Q5"],
+        ],
+        columns=["Metric", "Value", "Unit", "Verified source"],
+    )
 
 
 def melt_group_columns(

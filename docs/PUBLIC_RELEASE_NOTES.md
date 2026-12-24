@@ -38,6 +38,7 @@ The aggregate-only dashboard supports:
 - Unit-economics waterfall, hour and city breakdowns
 - City-level aggregates
 - Experiment group-level results and novelty trend
+- Bonus 1: night-user vs non-night-user daytime cohort comparison
 - Four-week forecast
 - Simulator arithmetic
 

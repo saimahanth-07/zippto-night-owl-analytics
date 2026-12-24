@@ -9,7 +9,6 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
-from plotly.subplots import make_subplots
 
 TEAL = "#2DD4BF"
 TEAL_SOFT = "#99F6E4"
@@ -123,11 +122,13 @@ def night_day_metric(frame: pd.DataFrame, metric: str, title: str, unit: str) ->
         )
     )
     fig.update_yaxes(title=unit, range=[min(min(values) - pad, 0), max(values) + pad])
-    return _layout(fig, title, 340)
+    fig.update_layout(bargap=0.55)
+    fig.update_xaxes(tickangle=0)
+    return _layout(fig, title, 300)
 
 
 def waterfall(row: pd.Series, period: str) -> go.Figure:
-    labels = ["Net goods", "Fee", "Rider", "Packaging", "Store", "CM"]
+    labels = ["Goods", "Fee", "Rider", "Pack", "Store", "CM"]
     values = [
         row["net_goods_revenue"],
         row["delivery_fee"],
@@ -137,25 +138,36 @@ def waterfall(row: pd.Series, period: str) -> go.Figure:
         0,
     ]
     measures = ["absolute", "relative", "relative", "relative", "relative", "total"]
+    running = 0.0
+    points = []
+    for value, measure in zip(values, measures):
+        running = value if measure == "absolute" else running + value
+        points.append(running)
+    total_cm = float(row["contribution_margin"])
+    points.append(total_cm)
+    pad = max(max(abs(point) for point in points) * 0.16, 1.0)
+    text = [f"{value:,.0f}" for value in values[:-1]] + [f"{total_cm:,.0f}"]
     fig = go.Figure(
         go.Waterfall(
             orientation="v",
             measure=measures,
             x=labels,
             y=values,
-            text=[f"{v:,.0f}" if m != "total" else "" for v, m in zip(values, measures)],
+            text=text,
             textposition="outside",
             cliponaxis=False,
-            connector=dict(line=dict(color=GRID, width=1)),
+            textfont=dict(size=11),
+            connector=dict(line=dict(color=GRID, width=1.2)),
             increasing=dict(marker=dict(color=GREEN)),
             decreasing=dict(marker=dict(color=CORAL)),
             totals=dict(marker=dict(color=BLUE)),
             hovertemplate="%{x}: INR %{y:,.0f}<extra></extra>",
         )
     )
-    fig.add_hline(y=0, line_color=SLATE, line_width=1)
-    fig.update_yaxes(title="INR")
-    return _layout(fig, f"{period.title()}: margin waterfall", 400)
+    fig.add_hline(y=0, line_color=MUTED, line_width=1.2)
+    fig.update_xaxes(tickangle=0, tickfont=dict(size=11))
+    fig.update_yaxes(title="INR", range=[min(0, min(points)) - pad, max(0, max(points)) + pad])
+    return _layout(fig, f"{period.title()} margin bridge - final CM {total_cm:,.0f} INR", 460)
 
 
 def city_net_gmv(city: pd.DataFrame) -> go.Figure:
@@ -173,10 +185,12 @@ def city_net_gmv(city: pd.DataFrame) -> go.Figure:
             text=[f"{value/1e6:,.1f}M" for value in values],
             textposition="outside",
             cliponaxis=False,
+            textfont=dict(size=11),
             hovertemplate="%{y}: INR %{x:,.0f}<extra></extra>",
         )
     )
     fig.update_xaxes(title="Net GMV (INR)", range=[min(min(values), 0), upper])
+    fig.update_yaxes(tickfont=dict(size=11))
     return _layout(fig, "Net GMV by city (aggregated)", 360)
 
 
@@ -195,6 +209,7 @@ def city_cm(city: pd.DataFrame) -> go.Figure:
             text=[f"{value:,.2f}" for value in values],
             textposition="outside",
             cliponaxis=False,
+            textfont=dict(size=11),
             hovertemplate="%{y}: INR %{x:,.2f}/order<extra></extra>",
         )
     )
@@ -203,6 +218,7 @@ def city_cm(city: pd.DataFrame) -> go.Figure:
         title="CM per order (INR)",
         range=[min(values) - pad, max(values) + pad],
     )
+    fig.update_yaxes(tickfont=dict(size=11))
     return _layout(fig, "Contribution margin per order by city", 360)
 
 
@@ -220,9 +236,9 @@ def hour_cm(hour: pd.DataFrame) -> go.Figure:
     )
     fig.add_vrect(x0=-0.5, x1=3.5, fillcolor=TEAL, opacity=0.08, line_width=0)
     fig.add_hline(y=0, line_color=SLATE, line_width=1)
-    fig.update_xaxes(dtick=1, title="Hour of day (IST)")
+    fig.update_xaxes(dtick=1, title="Hour of day (IST)", tickangle=0, tickfont=dict(size=10))
     fig.update_yaxes(title="CM per order (INR)")
-    return _layout(fig, "Hourly CM per order (red band = night; bars coloured by sign)", 400)
+    return _layout(fig, "Hourly CM per order (teal band = night; bars coloured by sign)", 400)
 
 
 def city_band_heatmap(band: pd.DataFrame) -> go.Figure:
@@ -230,10 +246,18 @@ def city_band_heatmap(band: pd.DataFrame) -> go.Figure:
         return empty_figure()
     pivot = band.pivot(index="city", columns="hour_band", values="cm_per_order")
     pivot = pivot.reindex(columns=[c for c in HOUR_BAND_ORDER if c in pivot.columns])
+    short = {
+        "00-03 Night": "00-03<br>Night",
+        "04-07 Early morning": "04-07<br>Early",
+        "08-11 Morning": "08-11<br>Morning",
+        "12-15 Midday": "12-15<br>Midday",
+        "16-19 Evening": "16-19<br>Evening",
+        "20-23 Late night": "20-23<br>Late",
+    }
     fig = go.Figure(
         go.Heatmap(
             z=pivot.values,
-            x=list(pivot.columns),
+            x=[short.get(c, c) for c in pivot.columns],
             y=list(pivot.index),
             colorscale=[[0, CORAL], [0.5, "#0B1220"], [1, GREEN]],
             zmid=0,
@@ -247,8 +271,29 @@ def city_band_heatmap(band: pd.DataFrame) -> go.Figure:
             ),
         )
     )
-    fig.update_xaxes(tickangle=-25)
-    return _layout(fig, "CM per order by city and hour band", 430)
+    fig.update_xaxes(tickangle=0)
+    return _layout(fig, "CM per order by city and hour band", 420)
+
+
+def cohort_metric(frame: pd.DataFrame, metric: str, title: str, unit: str) -> go.Figure:
+    if frame.empty or metric not in frame:
+        return empty_figure()
+    values = frame[metric].astype(float).tolist()
+    colors = [TEAL if str(c).lower().startswith("night") else BLUE for c in frame["cohort"]]
+    pad = max(max(abs(v) for v in values) * 0.18, 0.1)
+    fig = go.Figure(
+        go.Bar(
+            x=frame["cohort"],
+            y=values,
+            marker_color=colors,
+            text=[f"{v:,.4f}" for v in values],
+            textposition="outside",
+            cliponaxis=False,
+            hovertemplate=f"%{{x}}: %{{y:,.4f}} {unit}<extra></extra>",
+        )
+    )
+    fig.update_yaxes(title=unit, range=[min(min(values) - pad, 0), max(values) + pad])
+    return _layout(fig, title, 340)
 
 
 def experiment_metric(
@@ -271,20 +316,22 @@ def experiment_metric(
     labels = {"control": "Control", "free_delivery": "Free delivery"}
     values = [row[group] * scale for group in selected]
     colors = {"control": BLUE, "free_delivery": TEAL}
-    pad = max(max(abs(v) for v in values) * 0.22, 0.1)
+    pad = max(max(abs(v) for v in values) * 0.24, 0.1)
     fig = go.Figure(
         go.Bar(
-            x=[labels[group] for group in selected],
-            y=values,
+            x=values,
+            y=[labels[group] for group in selected],
+            orientation="h",
             marker_color=[colors[group] for group in selected],
             text=[f"{value:,.4f}" for value in values],
             textposition="outside",
             cliponaxis=False,
-            hovertemplate=f"%{{x}}: %{{y:,.4f}} {unit}<extra></extra>",
+            hovertemplate=f"%{{y}}: %{{x:,.4f}} {unit}<extra></extra>",
         )
     )
-    fig.update_yaxes(title=unit, range=[min(min(values) - pad, 0), max(values) + pad])
-    return _layout(fig, title, 340)
+    fig.update_xaxes(title=unit, range=[min(min(values) - pad, 0), max(values) + pad])
+    fig.update_yaxes(autorange="reversed", title="")
+    return _layout(fig, title, 320)
 
 
 def experiment_frequency(frequency: pd.DataFrame) -> go.Figure:
@@ -316,19 +363,7 @@ def weekly_novelty(weekly: pd.DataFrame, groups=None) -> go.Figure:
     if weekly.empty:
         return empty_figure()
     groups = groups or ["control", "free_delivery"]
-    show_lift = {"control", "free_delivery"} <= set(groups)
-    fig = make_subplots(specs=[[{"secondary_y": True}]])
-    if show_lift and "lift_pct" in weekly:
-        fig.add_trace(
-            go.Bar(
-                x=weekly["week_start"],
-                y=weekly["lift_pct"],
-                name="Weekly lift %",
-                marker_color="rgba(45,212,191,0.24)",
-                hovertemplate="%{x}: %{y:+.2f}% lift<extra></extra>",
-            ),
-            secondary_y=True,
-        )
+    fig = go.Figure()
     for group, color, label in (
         ("control", BLUE, "Control"),
         ("free_delivery", TEAL, "Free delivery"),
@@ -340,16 +375,31 @@ def weekly_novelty(weekly: pd.DataFrame, groups=None) -> go.Figure:
                     y=weekly[group],
                     name=f"{label} orders/user",
                     mode="lines+markers",
-                    line=dict(color=color, width=2.6),
+                    line=dict(color=color, width=2.8),
                     marker=dict(size=7),
+                    fill="tonexty" if group == "free_delivery" and "control" in groups else None,
+                    fillcolor="rgba(45,212,191,0.10)" if group == "free_delivery" and "control" in groups else None,
                     hovertemplate="%{x}: %{y:.4f} orders/user<extra></extra>",
-                ),
-                secondary_y=False,
+                )
             )
-    fig.update_yaxes(title_text="Orders per assigned user", secondary_y=False)
-    fig.update_yaxes(title_text="Lift (%)", secondary_y=True, showgrid=False)
-    fig.update_xaxes(tickangle=-30)
-    return _layout(fig, "Week-by-week novelty effect", 420)
+    if {"control", "free_delivery"} <= set(groups) and "lift_pct" in weekly and not weekly.empty:
+        last = weekly.iloc[-1]
+        fig.add_annotation(
+            x=last["week_start"],
+            y=max(last["control"], last["free_delivery"]),
+            text=f"Final lift {last['lift_pct']:+.2f}%",
+            showarrow=False,
+            yshift=18,
+            font=dict(size=10, color=MUTED),
+        )
+    fig.update_yaxes(title_text="Orders per assigned user")
+    fig.update_xaxes(
+        tickangle=0,
+        tickmode="array",
+        tickvals=list(weekly["week_start"]),
+        ticktext=[pd.Timestamp(v).strftime("%d %b") for v in weekly["week_start"]],
+    )
+    return _layout(fig, "Week-by-week novelty effect", 380)
 
 
 def forecast_chart(history: pd.DataFrame, future: pd.DataFrame) -> go.Figure:
@@ -409,9 +459,16 @@ def forecast_chart(history: pd.DataFrame, future: pd.DataFrame) -> go.Figure:
             annotation_text="Forecast",
             annotation_font_color=MUTED,
         )
-    fig.update_xaxes(title="Week starting", tickangle=-30)
+    combined = sorted(set(history["week_start"]) | set(future["week_start"]))
+    fig.update_xaxes(
+        title="Week starting",
+        tickangle=0,
+        tickmode="array",
+        tickvals=combined,
+        ticktext=[pd.Timestamp(v).strftime("%d %b") for v in combined],
+    )
     fig.update_yaxes(title="Night orders")
-    return _layout(fig, "Four-week night demand forecast (planning range, not a guarantee)", 420)
+    return _layout(fig, "Four-week night demand forecast (planning range, not a guarantee)", 400)
 
 
 def simulator_volume(curve: pd.DataFrame, break_even: float | None) -> go.Figure:
@@ -470,4 +527,5 @@ def simulator_tornado(tornado: pd.DataFrame) -> go.Figure:
     fig.add_vline(x=0, line_color=SLATE, line_width=1)
     fig.update_layout(barmode="relative")
     fig.update_xaxes(title="Change in total contribution margin (INR)")
-    return _layout(fig, "Profitability sensitivity: +/-10% on each driver", 420)
+    fig.update_yaxes(tickfont=dict(size=11), automargin=True)
+    return _layout(fig, "Profitability sensitivity: +/-10% on each driver", 470)

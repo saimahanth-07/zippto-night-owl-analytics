@@ -24,15 +24,16 @@ pip install -r requirements.txt
 streamlit run dashboard/app.py
 ```
 
-The public dashboard has seven pages:
+The public dashboard has eight pages:
 
 1. Executive Overview
 2. Business Questions (all 12)
 3. Unit Economics
 4. City Performance
 5. Experiment Analysis
-6. Forecast
-7. Simulator
+6. Bonus: Night vs Day Customers
+7. Forecast
+8. Simulator
 
 ## Filters: page-scoped, not global
 
@@ -51,7 +52,7 @@ Because customer-level data is withheld, this public release also does **not** p
 
 ## AI judgment and validation
 
-AI tools assisted with coding, analysis implementation, SQL review, documentation and dashboard work. Results were checked with automated validations: **73/73** Phase 1 data-quality checks, **16/16** business SQL-vs-Python comparisons, **7/7** experiment SQL-vs-Python comparisons, and **12 public tests**. No human-review log is included, so automated agreement should not be read as human sign-off.
+AI tools assisted with coding, analysis implementation, SQL review, documentation and dashboard work. Results were checked with automated validations: **73/73** Phase 1 data-quality checks, **16/16** business SQL-vs-Python comparisons, **7/7** experiment SQL-vs-Python comparisons, and the public test suite in `tests/test_public_release.py`. No human-review log is included, so automated agreement should not be read as human sign-off.
 
 A documented example of AI output needing correction: the aggregate builder initially parsed two valid chi-square p-values as nulls because the regex captured the sentence-ending period. An audit caught it, the parser was fixed, and the values were regenerated as **0.492489** and **3.50686e-19**. See `reports/submission_summary.md` (M7) for the full statement.
 
@@ -80,13 +81,14 @@ The public tests cover the 12 answers, SQL presence, aggregate loading, simulato
 - `reports/experiment_analysis_report.md`
 - `reports/data_quality_report.md`
 - `reports/forecast_report.md`
+- `reports/bonus_night_day_cohorts.md`
 - `reports/cfo_decision_memo.md`
 - `reports/submission_summary.md`
 - `reports/answer_table.csv`
 
 ## Limitations
 
-- Most results are full-period aggregates. Filters are available only on the page-scoped charts/tables listed above; drill-downs are not available.
+- Most results are full-period aggregates. Filters are available only on the page-scoped charts/tables listed above. Aggregate drill-down expanders exist on six pages; customer-level drill-downs are not available.
 - The forecast is a planning estimate, not a guarantee.
 - The simulator is a deterministic calculator, not a demand model.
 - See `docs/PUBLIC_RELEASE_NOTES.md` for the full release notes and open items.
