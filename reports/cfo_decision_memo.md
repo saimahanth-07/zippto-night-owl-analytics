@@ -22,7 +22,7 @@ City night CM/order is **-53.96 Hyderabad, -52.41 Gurugram, -10.43 Mumbai, -2.68
 
 ## Experiment findings
 
-Free delivery is not a blanket win. It raised night orders per assigned user **+14.85%** (p=1.66e-10) and repeat rate **+5.83 pp** (p=5.15e-11), but conversion only **+1.67%** (p=0.377) and AOV **+0.21%** (p=0.707). CM per assigned user fell **19.30 INR** (p=4.08e-175). The frequency gain is consistent with existing night customers ordering more, not new adoption. Weekly lift decayed from **+36.57%** to **-0.03%** by week 8, consistent with novelty. Restoring the 25 INR fee on 15,754 treatment orders would add **393,850 INR** if volume were unchanged; demand response is not estimated.
+Free delivery is not a blanket win. It raised night orders per assigned user **+14.85%** (p=1.66e-10) and repeat rate **+4.85 percentage points (+5.83% relative)** (p=5.15e-11), but conversion only **+1.67%** (p=0.377) and AOV **+0.21%** (p=0.707). CM per assigned user fell **19.30 INR** (p=4.08e-175). The frequency gain is consistent with existing night customers ordering more, not new adoption. Weekly lift decayed from **+36.57%** to **-0.03%** by week 8, consistent with novelty. Restoring the 25 INR fee on 15,754 treatment orders would add **393,850 INR** if volume were unchanged; demand response is not estimated.
 
 ## Risks and limitations
 

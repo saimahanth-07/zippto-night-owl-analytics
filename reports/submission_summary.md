@@ -63,26 +63,25 @@ All 12 questions from `questions.md` are answered in `reports/answer_table.csv` 
 
 ## Dashboard features
 
-Nine pages in `dashboard/app.py`:
+Eight pages in `dashboard/app.py`:
 
 1. Executive Overview
-2. Data Quality
-3. Night vs Day
-4. Unit Economics
-5. Night Profitability Simulator
-6. City Performance
-7. Experiment Analysis
-8. Customer Behaviour
-9. Business Questions
+2. Business Questions
+3. Unit Economics
+4. City Performance
+5. Experiment Analysis
+6. Bonus: Night vs Day Customers
+7. Forecast
+8. Simulator
 
-Global filters: city, week, hour band and experiment group. The app caches data with `st.cache_data`, shows a data-refresh timestamp, distinguishes full-period from filtered results, includes drill-down tables, and keeps simulator assumptions visually separate from observed history.
+Filters are page-scoped: each dashboard page exposes only the filters supported by its analysis; there are no global filter controls. The app caches data with `st.cache_data`, shows a data-refresh timestamp, distinguishes full-period from filtered results, includes drill-down tables, and keeps simulator assumptions visually separate from observed history.
 
 ## Key findings
 
 - Night delivery improves service (80.31% on-time vs 66.58%) but loses money at current scale: CM -668,313 INR (-22.78/order) versus +14,030,314 INR (+97.17/order) by day.
 - Night AOV is 17.4% lower (475.08 vs 575.30) and the refund rate is higher (2.72% vs 1.81%).
 - Before fixed store cost, night orders contribute INR 48.71/order. The INR 2,097,600 store pool is the main driver of the loss; break-even is ~43,063 night orders versus 29,343 actual.
-- Free delivery raises orders/user 14.85% and repeat rate 5.83 pp, but not conversion or AOV, and lowers CM/user by INR 19.30. Weekly lift decays to ~0 by week 8.
+- Free delivery raises orders/user 14.85% and repeat rate 4.85 percentage points (+5.83% relative), but not conversion or AOV, and lowers CM/user by INR 19.30. Weekly lift decays to ~0 by week 8.
 
 ## Business recommendations
 
@@ -99,7 +98,7 @@ Global filters: city, week, hour band and experiment group. The app caches data 
 - Phase 1 data-quality checks: **73/73 passed** (`reports/data_quality_report.md`).
 - Phase 2 business questions: **16/16 SQL-vs-Python comparisons agreed** (`reports/business_analysis_report.md`).
 - Phase 2 experiment: **7/7 SQL-vs-Python comparisons agreed** (`reports/experiment_analysis_report.md`).
-- Public release: **12 data-independent tests** cover the 12 answers, SQL presence, aggregate loading, simulator arithmetic, forecast intervals and all seven dashboard pages.
+- Public release: **24 data-independent public-release tests** cover the 12 answers, SQL presence, aggregate loading, simulator arithmetic, forecast intervals and all eight dashboard pages.
 - The private suite that needs the withheld customer-level data cannot run in this public release, so its test count is not re-verified here.
 
 **Human review.** No human-review log is included in this repository. Automated agreement and passing tests are not the same as a person independently checking every calculation, and this document does not claim that such a check occurred.
@@ -121,6 +120,6 @@ Global filters: city, week, hour band and experiment group. The app caches data 
 
 Zippto Night Owl Analytics is an end-to-end data analyst project: a reproducible cleaning pipeline, 12 SQL-verified business questions, a customer-level free-delivery experiment, a financial audit and a four-week forecast.
 
-It ships a nine-page Streamlit BI dashboard with global filters, drill-downs and an interactive night-profitability simulator.
+It ships an eight-page Streamlit BI dashboard with page-scoped filters, drill-downs and an interactive night-profitability simulator.
 
 Headline: night delivery improves on-time performance but loses INR 668k at current scale; blanket free delivery lifts frequency and repeat rate but cuts contribution margin.

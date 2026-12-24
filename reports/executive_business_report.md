@@ -11,7 +11,7 @@ Sources: validated Phase 1 cleaned datasets, Phase 2 SQL/Python analysis, Phase 
 - **Night delivery is real demand but currently loss-making.** Since launch there were **29,343 night delivered orders**, **16.89%** of the **173,726** delivered orders. Night AOV is **INR 475.08** versus **INR 575.30** by day, while night on-time is **80.31%** versus **66.58%**.
 - **Night contribution margin is negative: INR -668,313 (-22.78 per order)**, versus **INR +14,030,314 (+97.17 per order)** by day. Before the allocated store fixed cost, night orders contribute **INR 48.71 per order**; the **INR 2,097,600** night store pool is what pushes the total below zero.
 - **Break-even is about 43,063 night orders** at observed average fee, rider and packaging economics, versus **29,343 actual**. Even at the control group's INR 25 night fee, break-even would be about **33,760**.
-- **Free night delivery increases frequency, not conversion.** Orders per assigned user rose **14.85%** (p = 1.66e-10) and the night repeat rate rose **5.83 pp** (p = 5.15e-11), but conversion rose only **1.67%** (p = 0.377, not significant), AOV was flat (+0.21%, p = 0.707), and contribution margin per assigned user fell **INR 19.30** (p = 4.08e-175). The weekly lift decayed from **+36.57%** in week 1 to **-0.03%** in week 8.
+- **Free night delivery increases frequency, not conversion.** Orders per assigned user rose **14.85%** (p = 1.66e-10) and the night repeat rate rose **4.85 percentage points (+5.83% relative)** (p = 5.15e-11), but conversion rose only **1.67%** (p = 0.377, not significant), AOV was flat (+0.21%, p = 0.707), and contribution margin per assigned user fell **INR 19.30** (p = 4.08e-175). The weekly lift decayed from **+36.57%** in week 1 to **-0.03%** in week 8.
 - **Recommendation: do not expand night operations yet.** Continue at current scale under a four-week margin-recovery plan, stop or narrow blanket free delivery, and prioritise Hyderabad/Gurugram fixed-cost density. Expansion should require four consecutive weeks of non-negative night CM per order.
 
 ## 2. Business problem
@@ -192,7 +192,7 @@ Customer-level intent-to-treat comparison, 42,000 assigned users (free delivery 
 
 - **Most surprising finding:** night delivery is *operationally better* but *economically worse*. Night on-time is 80.31% versus 66.58% by day, yet night CM is -22.78/order versus +97.17. The second surprise is that free delivery's weekly lift decays from +36.57% to -0.03% by week 8, which looks like novelty rather than durable growth.
 - **Business assumption that needed validation:** that the night store pool is unavoidable at its current footprint. The store cost is 71.48/order blended and 100.10-103.62/order in Gurugram and Hyderabad; that assumption, not the per-order variable economics (which are positive at INR 47.68-49.65 before fixed cost), drives the city differences. I would validate actual lease/staffing commitments and whether the footprint can flex by city and night.
-- **Recommendation with the strongest evidence:** rework or stop blanket free night delivery. It comes from a customer-level randomised comparison with clear direction: orders/user +14.85% (p = 1.66e-10), repeat rate +5.83 pp (p = 5.15e-11), but CM/user -19.30 (p = 4.08e-175) and no conversion or AOV gain. The night-expansion recommendation is directionally supported but depends more on the store-cost allocation assumption.
+- **Recommendation with the strongest evidence:** rework or stop blanket free night delivery. It comes from a customer-level randomised comparison with clear direction: orders/user +14.85% (p = 1.66e-10), repeat rate +4.85 percentage points (+5.83% relative) (p = 5.15e-11), but CM/user -19.30 (p = 4.08e-175) and no conversion or AOV gain. The night-expansion recommendation is directionally supported but depends more on the store-cost allocation assumption.
 - **Additional data that would improve the analysis:** actual store rent, staffing and avoidable fixed costs; rider utilisation and pay; customer acquisition cost and lifetime value; delivery-fee and free-delivery price elasticity; refund reasons; competitor night pricing; and a longer post-launch history for seasonality. These would turn the mechanical sensitivities into causal business cases.
 
 ## 13. Three prioritised recommendations
@@ -205,7 +205,7 @@ Customer-level intent-to-treat comparison, 42,000 assigned users (free delivery 
 
 ### 2. Stop or narrow blanket free night delivery
 
-**Supporting metrics:** orders/user +14.85%, repeat +5.83 pp, but conversion +1.67% (p = 0.377), AOV +0.21% (p = 0.707), CM/user **-19.30** (p = 4.08e-175), weekly lift decayed to -0.03%.
+**Supporting metrics:** orders/user +14.85%, repeat +4.85 percentage points (+5.83% relative), but conversion +1.67% (p = 0.377), AOV +0.21% (p = 0.707), CM/user **-19.30** (p = 4.08e-175), weekly lift decayed to -0.03%.
 
 **Expected business impact (mechanical, holding volume constant):** restoring the INR 25 fee on the 15,754 treatment night orders would add **INR 393,850** of contribution. Actual impact would be smaller if the fee reduces order volume; that demand response has not been estimated. If free delivery continues, target it at customers or baskets where incremental margin is positive and measure it.
 
