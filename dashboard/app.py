@@ -16,7 +16,9 @@ import streamlit as st
 
 try:  # streamlit run dashboard/app.py
     import charts
+    from ask_data import answer_question
     import components as ui
+    from ask_data import answer_question
     from queries import (
         FILTER_AVAILABILITY,
         answer_rows,
@@ -39,7 +41,9 @@ try:  # streamlit run dashboard/app.py
     )
 except ImportError:  # imported as a package in tests
     from dashboard import charts
+    from dashboard.ask_data import answer_question
     from dashboard import components as ui
+    from dashboard.ask_data import answer_question
     from dashboard.queries import (
         FILTER_AVAILABILITY,
         answer_rows,
@@ -70,8 +74,8 @@ PAGES = [
     "Bonus: Night vs Day Customers",
     "Forecast",
     "Simulator",
+    "Ask Data",
 ]
-
 
 def sidebar() -> str:
     ui.brand_block(st.sidebar)
@@ -882,6 +886,56 @@ def page_simulator(data: dict) -> None:
     ui.insight("This is a deterministic calculator, not a demand forecast. It does not estimate how customers respond to price or fee changes.", "info")
 
 
+
+def page_ask_data(data: dict) -> None:
+    st.title("Ask Data")
+    st.caption(
+        "Ask business questions using verified public aggregate data. "
+        "This assistant does not access customer-level records."
+    )
+
+    st.markdown("### Suggested questions")
+    st.caption(
+        "Try: Is night delivery profitable? | What is the free-delivery impact? "
+        "| What is the repeat rate? | How do night users behave during the day? "
+        "| What is the four-week forecast?"
+    )
+
+    with st.form("ask_data_form"):
+        question = st.text_input(
+            "Ask a business question",
+            placeholder="Example: Is night delivery profitable?"
+        )
+        submitted = st.form_submit_button("Ask Data")
+
+    if submitted and question.strip():
+        answer, source = answer_question(data, question)
+
+        if "ask_data_history" not in st.session_state:
+            st.session_state["ask_data_history"] = []
+
+        st.session_state["ask_data_history"].append({
+            "question": question.strip(),
+            "answer": answer,
+            "source": source,
+        })
+
+    history = st.session_state.get("ask_data_history", [])
+
+    if history:
+        st.markdown("---")
+        st.markdown("### Answers")
+
+        for item in reversed(history):
+            st.markdown(f"**You asked:** {item['question']}")
+            st.markdown(item["answer"])
+            st.caption(f"Source: {item['source']}")
+            st.markdown("---")
+
+    if st.button("Clear question history"):
+        st.session_state["ask_data_history"] = []
+        st.rerun()
+
 PAGE_FUNCTIONS = {
     "Executive Overview": page_executive,
     "Business Questions": page_questions,
@@ -891,6 +945,7 @@ PAGE_FUNCTIONS = {
     "Bonus: Night vs Day Customers": page_bonus_cohorts,
     "Forecast": page_forecast,
     "Simulator": page_simulator,
+    "Ask Data": page_ask_data,
 }
 
 
