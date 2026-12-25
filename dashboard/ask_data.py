@@ -51,8 +51,13 @@ def answer_question(data: dict, question: str) -> tuple[str, str]:
 
     # Delivery-fee experiment
     exp = table("experiment_metrics")
-
-    if any(w in q for w in ["orders per user", "order frequency", "orders lift", "free delivery impact"]):
+    if (
+    any(w in q for w in ["orders per user", "order frequency", "orders lift"])
+    or ("free" in q and "delivery" in q)
+    or ("waived" in q and "fee" in q)
+    or ("delivery fee" in q and "impact" in q)
+):
+    
         row = exp.loc[exp["metric"] == "Night orders per assigned user"].iloc[0]
         return (
             f"Free delivery changed night orders per assigned user from "
