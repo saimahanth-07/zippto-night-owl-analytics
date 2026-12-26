@@ -18,7 +18,6 @@ try:  # streamlit run dashboard/app.py
     import charts
     from ask_data import answer_question
     import components as ui
-    from ask_data import answer_question
     from queries import (
         FILTER_AVAILABILITY,
         answer_rows,
@@ -43,7 +42,6 @@ except ImportError:  # imported as a package in tests
     from dashboard import charts
     from dashboard.ask_data import answer_question
     from dashboard import components as ui
-    from dashboard.ask_data import answer_question
     from dashboard.queries import (
         FILTER_AVAILABILITY,
         answer_rows,
@@ -108,9 +106,22 @@ def page_executive(data: dict) -> None:
         "Executive Overview",
         "Verified full-period aggregates for Zippto night delivery. The only filter on this page is a city selector for the city chart.",
     )
+
     answers = data["answer_table"]
     aggregates = data["aggregates"]
     night_day = aggregates["ue_night_day"]
+
+    # Add verified AOV and on-time values from the answer table to the chart frame.
+    chart_frame = night_day.copy()
+    chart_frame["aov"] = chart_frame["period"].str.lower().map({
+        "night": answer_value(answers, "Q4", "night"),
+        "day": answer_value(answers, "Q4", "day"),
+    })
+    chart_frame["on_time_pct"] = chart_frame["period"].str.lower().map({
+        "night": answer_value(answers, "Q5", "night"),
+        "day": answer_value(answers, "Q5", "day"),
+    })
+
     city = city_performance(aggregates, answers)
     net_total = answer_rows(answers, "Q2")["value"].sum()
 
@@ -126,39 +137,42 @@ def page_executive(data: dict) -> None:
             {"label": "Refund rate night", "value": ui.fmt_pct(answer_value(answers, "Q9", "night")), "help": f"Day {ui.fmt_pct(answer_value(answers, 'Q9', 'day'))}", "tone": "warn"},
         ]
     )
+
     ui.section("M5 core metrics", "Orders, GMV, AOV, CM/order, repeat rate and on-time, from verified aggregates")
     ui.data_table(m5_scorecard(aggregates, answers), height=330)
 
     row1_left, row1_right = st.columns(2)
     with row1_left:
         st.plotly_chart(
-            charts.night_day_metric(night_day, "orders", "Orders: night vs day", "orders"),
+            charts.night_day_metric(chart_frame, "orders", "Orders: night vs day", "orders"),
             width="stretch",
             config={"displayModeBar": False},
             key="exec_orders_chart",
         )
     with row1_right:
         st.plotly_chart(
-            charts.night_day_metric(night_day, "aov", "AOV: night vs day", "INR"),
+            charts.night_day_metric(chart_frame, "aov", "AOV: night vs day", "INR"),
             width="stretch",
             config={"displayModeBar": False},
             key="exec_aov_chart",
         )
+
     row2_left, row2_right = st.columns(2)
     with row2_left:
         st.plotly_chart(
-            charts.night_day_metric(night_day, "on_time_pct", "On-time: night vs day", "%"),
+            charts.night_day_metric(chart_frame, "on_time_pct", "On-time: night vs day", "%"),
             width="stretch",
             config={"displayModeBar": False},
             key="exec_ontime_chart",
         )
     with row2_right:
         st.plotly_chart(
-            charts.night_day_metric(night_day, "cm_per_order", "CM per order: night vs day", "INR"),
+            charts.night_day_metric(chart_frame, "cm_per_order", "CM per order: night vs day", "INR"),
             width="stretch",
             config={"displayModeBar": False},
             key="exec_cm_chart",
         )
+
     ui.section("City concentration", "Net GMV by city; the selector is scoped to this chart only")
     city_options = sorted(city["city"].tolist())
     selected_cities = st.multiselect(
@@ -192,6 +206,7 @@ def page_executive(data: dict) -> None:
             }
         )
         ui.data_table(city_detail, height=240)
+
     ui.insight(
         "Night delivery has stronger on-time performance but a negative contribution margin. "
         "The night store fixed cost and higher night rider cost outweigh the lower night basket.",
