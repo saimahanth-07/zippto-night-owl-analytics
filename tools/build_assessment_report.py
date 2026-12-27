@@ -326,7 +326,7 @@ def build_html() -> str:
     <ul>
       <li><b>Night delivery is operationally stronger but economically weaker.</b> Night on-time is 80.31% versus 66.58% by day, but night AOV is lower (INR 475.08 vs 575.30) and night contribution margin is negative: INR -668,313 (-22.78/order) versus INR +14,030,314 (+97.17/order) by day.</li>
       <li><b>The fixed store pool is the swing factor.</b> Before the INR 2,097,600 night store cost, night orders contribute INR +48.71/order. Break-even is about 43,063 night orders versus 29,343 actual; even at the control group's INR 25 night fee it is about 33,760.</li>
-      <li><b>Free delivery is not a durable growth lever.</b> It raised night orders per assigned user by 14.85% (p=1.66e-10) and repeat rate by 5.83 pp (p=5.15e-11), but conversion (+1.67%, p=0.377) and AOV (+0.21%, p=0.707) did not move, contribution margin per assigned user fell INR 19.30 (p=4.08e-175), and weekly lift decayed from +36.57% to -0.03%.</li>
+      <li><b>Free delivery is not a durable growth lever.</b> It raised night orders per assigned user by 14.85% (p=1.66e-10) and repeat rate by 4.85 percentage points (+5.83% relative) (p=5.15e-11), but conversion (+1.67%, p=0.377) and AOV (+0.21%, p=0.707) did not move, contribution margin per assigned user fell INR 19.30 (p=4.08e-175), and weekly lift decayed from +36.57% to -0.03%.</li>
       <li><b>City priority is Hyderabad, then Gurugram.</b> Night CM/order is -53.96 and -52.41 there versus -10.43 in Mumbai and -2.68 in Bengaluru. The same INR 524,400 store pool is spread over fewer night orders in Hyderabad and Gurugram.</li>
       <li><b>Refunds are a separate risk.</b> Night refund rate is 2.72% versus 1.81% by day. At the 22% goods-margin rate, refunds would lower night CM by a further INR 83,380 to INR -751,693 (-25.62/order) - a sensitivity, not the official result.</li>
     </ul>
@@ -358,7 +358,7 @@ def build_html() -> str:
     <ul>
       <li>Phase 1 data-quality validations: <b>73/73 passed</b>.</li>
       <li>Phase 2 business SQL-vs-Python: <b>16/16 agreed</b>; experiment SQL-vs-Python: <b>7/7 agreed</b>.</li>
-      <li>Public aggregate release: <b>15 data-independent tests</b> passed, covering 12 answers, SQL presence, aggregate loading, simulator arithmetic, forecast intervals and all seven dashboard pages.</li>
+      <li>Public aggregate release: <b>24 public-release tests</b> passed, covering 12 answers, SQL presence, aggregate loading, simulator arithmetic, forecast intervals and all nine dashboard pages.</li>
       <li>Raw input hashes and output hashes were unchanged after the analysis; the public release contains no customer-level data.</li>
     </ul>
     """
@@ -497,7 +497,7 @@ def build_html() -> str:
     ]
     section6 = f"""
     <h2 class="section-title" id="s6">6. Dashboard</h2>
-    <p>The public dashboard is a seven-page Streamlit application built only on aggregate data. It reads 11 small aggregate tables plus the answer table and SQL text. It does not include customer identifiers or individual records.</p>
+    <p>The public dashboard is a nine-page Streamlit application built only on aggregate data. It reads 11 small aggregate tables plus the answer table and SQL text. It does not include customer identifiers or individual records.</p>
     {table(["Page", "Purpose"], dashboard_rows, "compact")}
     <div class="callout warn"><b>Public-version disclosure:</b> the dashboard uses aggregate data only. It does not support city/week/hour/experiment-group filters, customer-level drill-downs, or recomputation on arbitrary selections. Those require the private customer-level dataset, which is intentionally withheld. The simulator's assumptions are user inputs and are displayed separately from observed history.</div>
     """
@@ -620,7 +620,7 @@ def build_html() -> str:
     <div class="cover-date">{REPORT_DATE}</div>
     <div><span class="cover-badge">Public aggregate release - no customer-level data</span></div>
     <div class="cover-desc">{markdown_to_html(THREE_LINE)}</div>
-    <div class="cover-clarify">The full analytical dashboard has nine pages; the privacy-safe public aggregate release described in section 6 has seven.</div>
+    <div class="cover-clarify">The full analytical dashboard has nine pages; the privacy-safe public aggregate release described in section 6 also has nine.</div>
   </div>
   <div class="toc-page">
     <h2 class="toc-title">Contents</h2>
