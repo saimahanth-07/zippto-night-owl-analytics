@@ -2,6 +2,12 @@
 
 A public-safe version of the Zippto Night Owl Analytics project for the **India AI Open, Round 2** data-analyst assessment.
 
+## Live Dashboard
+
+Explore the deployed Streamlit dashboard:
+
+https://saimahanth-07-zippto-night-owl-analytics-dashboardapp-n1xqx8.streamlit.app/
+
 This release contains **verified aggregate results only**. Customer-level records, raw orders, experiment assignments, processed order/refund/cancellation files and customer identifiers are intentionally withheld.
 
 ## What is included
@@ -24,7 +30,7 @@ pip install -r requirements.txt
 streamlit run dashboard/app.py
 ```
 
-The public dashboard has eight pages:
+The public dashboard has nine pages:
 
 1. Executive Overview
 2. Business Questions (all 12)
@@ -34,6 +40,7 @@ The public dashboard has eight pages:
 6. Bonus: Night vs Day Customers
 7. Forecast
 8. Simulator
+9. Ask Data (aggregate-only question answering)
 
 ## Filters: page-scoped, not global
 
@@ -85,6 +92,7 @@ The public tests cover the 12 answers, SQL presence, aggregate loading, simulato
 - `reports/cfo_decision_memo.md`
 - `reports/submission_summary.md`
 - `reports/answer_table.csv`
+- `reports/Zippto_Night_Owl_Assessment_Report.pdf`
 
 ## Limitations
 
